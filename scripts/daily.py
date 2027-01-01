@@ -129,7 +129,7 @@ def fetch_captions(doc_id: str) -> list[dict]:
 
     out = []
     for e in entries:
-        cap = tidy_caption(e["lines"])
+        cap = drop_sentences(e["title"], tidy_caption(e["lines"]))
         # 同じ見出しが2回出る形式（# と ###）にも耐える：本文が空の見出しは捨てる
         if cap:
             out.append({"title": e["title"], "caption": cap})
@@ -149,6 +149,17 @@ def tidy_caption(lines: list[str]) -> str:
     text = re.sub(r"[ \t　]+\n", "\n", text)
     text = re.sub(r"\n{3,}", "\n\n", text).strip()
     return text
+
+
+def drop_sentences(title: str, cap: str) -> str:
+    """caption_remove.json に書いた文を、投稿するときだけ抜く（文書そのものは変えない）。"""
+    p = ROOT / "caption_remove.json"
+    if not p.exists():
+        return cap
+    for x in json.loads(p.read_text(encoding="utf-8")):
+        if norm(x["title"]) == norm(title):
+            cap = cap.replace(x["remove"], "")
+    return re.sub(r"\n{3,}", "\n\n", cap).strip()
 
 
 # ---------------------------------------------------------------- 選ぶ
