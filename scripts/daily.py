@@ -30,6 +30,7 @@ from __future__ import annotations
 import difflib
 import html
 import json
+import random
 import os
 import re
 import shutil
@@ -224,6 +225,32 @@ def upcoming(plan: list[dict]) -> list[dict]:
     pri = load_skip("priority.txt")
     rank = lambda p: next((i for i, k in enumerate(pri) if k in norm(p["video"]["name"])), len(pri))
     return sorted(out, key=rank)
+
+
+def loop_pick(plan: list[dict], today: date) -> dict | None:
+    """投稿待ちが無いときの2周目以降。出した回数が少ない動画からランダムに1本選ぶ。
+
+    全部が1回ずつ出るまで同じ動画は出ない（1周ごとに順番が変わる）。日付を種にするので、
+    同じ日に何度起動しても同じ動画になる。skip.txt / noloop.txt の動画は入れない。
+    """
+    posted = [p for p in load_posted() if p.get("type") != "feed"]
+    ng = load_skip() + load_skip("noloop.txt")
+    pool = []
+    for p in plan:
+        v = p["video"]
+        if not v or any(k in norm(v["name"]) for k in ng):
+            continue
+        hits = [i for i, x in enumerate(posted)
+                if x.get("drive_id") == v["id"] or norm(x.get("name", "")) == norm(v["name"])]
+        pool.append((len(hits), hits[-1] if hits else -1, v["id"], p))
+    if not pool:
+        return None
+    least = min(c for c, *_ in pool)
+    cand = [x for x in pool if x[0] == least]
+    # 周の変わり目で、出したばかりの動画がすぐ出ないようにする（直近の3分の1ほどを避ける）
+    fresh = [x for x in cand if x[1] < len(posted) - max(10, len(pool) // 3)]
+    cand = sorted(fresh or cand, key=lambda x: x[2])
+    return random.Random(today.isoformat() + str(len(posted))).choice(cand)[3]
 
 
 def active_intro(today: date) -> dict | None:
@@ -546,6 +573,9 @@ def show_list(plan: list[dict]):
     print("■ 投稿順（先頭が次の投稿）")
     for i, p in enumerate(nxt, 1):
         print(f"  {i:2d}. {p['video']['name']}")
+    if not nxt:
+        again = loop_pick(plan, datetime.now(JST).date())
+        print(f"  （新しい動画なし。2周目以降のランダム。今日なら: {again['video']['name'] if again else 'なし'}）")
     miss = [p for p in plan if not p["video"]]
     if miss:
         print("\n■ 文書にあるが、フォルダに動画が見つからない見出し（投稿されない）")
@@ -612,8 +642,12 @@ def main():
 
     nxt = upcoming(plan)
     if not nxt:
-        print("投稿待ちの動画がありません。フォルダとキャプション文書を確認してください。")
-        return
+        again = loop_pick(plan, today_d)
+        if not again:
+            print("投稿できる動画がありません。フォルダとキャプション文書を確認してください。")
+            return
+        print("新しい動画が無いので、2周目以降（ランダム）から選びます。")
+        nxt = [again]
     item = nxt[0]
     v = item["video"]
     caption = item["caption"]
