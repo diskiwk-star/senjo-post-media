@@ -186,8 +186,8 @@ def load_posted() -> list[dict]:
     return json.loads(POSTED_FILE.read_text(encoding="utf-8")) if POSTED_FILE.exists() else []
 
 
-def load_skip() -> list[str]:
-    p = ROOT / "skip.txt"
+def load_skip(fname: str = "skip.txt") -> list[str]:
+    p = ROOT / fname
     if not p.exists():
         return []
     out = []
@@ -220,7 +220,10 @@ def upcoming(plan: list[dict]) -> list[dict]:
         if any(s in norm(v["name"]) for s in skip):
             continue
         out.append(p)
-    return out
+    # priority.txt に書いた動画を先頭へ（ほかは文書の順のまま）
+    pri = load_skip("priority.txt")
+    rank = lambda p: next((i for i, k in enumerate(pri) if k in norm(p["video"]["name"])), len(pri))
+    return sorted(out, key=rank)
 
 
 def active_intro(today: date) -> dict | None:

@@ -25,6 +25,7 @@ UaFloors の `ua-post-media` を土台にしています。
 | `config.json` | 投稿時刻、開始位置（`start_from`）、エンディング、カバー位置 |
 | `intros.json` | 冒頭に挟む告知。`from`〜`until` の期間だけ使う |
 | `skip.txt` | 投稿しない動画（名前の一部でよい） |
+| `priority.txt` | 順番を繰り上げて先に出す動画（名前の一部でよい。上から順） |
 | `stories.json` | 決まった時刻のストーリーズ（12:00 / 18:00 枠、期間指定） |
 | `oneoff/` | 1回だけのフィード投稿（Actions → post → `oneoff`） |
 | `feed/` | フィード用の施工事例（画像はJPEG。1080×1350） |
